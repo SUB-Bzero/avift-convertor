@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ConverterPool } from './lib/pool.ts'
 import { outputKey, type Settings } from './lib/settings.ts'
 import type { ConvertResult } from './lib/types.ts'
+import { extractImagesFromZip, isZipFile } from './lib/zip.ts'
 
 type ItemState =
   | { status: 'queued' | 'converting' }
@@ -66,7 +67,7 @@ export function useConversionQueue(settings: Settings) {
     [pool, update],
   )
 
-  const addFiles = useCallback(
+  const enqueueImages = useCallback(
     (files: File[]) => {
       const added = files.map((file) => {
         const id = String(nextId.current++)
@@ -78,6 +79,37 @@ export function useConversionQueue(settings: Settings) {
       for (const { id, file } of added) submit(id, file, settings)
     },
     [settings, submit],
+  )
+
+  const addErrorItem = useCallback((file: File, message: string) => {
+    const id = String(nextId.current++)
+    setItems((current) => [...current, { id, file, previewUrl: '', status: 'error', message }])
+  }, [])
+
+  const addFiles = useCallback(
+    (files: File[]) => {
+      const images: File[] = []
+      const zips: File[] = []
+      for (const file of files) {
+        if (isZipFile(file)) zips.push(file)
+        else images.push(file)
+      }
+      if (images.length > 0) enqueueImages(images)
+      for (const zip of zips) {
+        extractImagesFromZip(zip)
+          .then((extracted) => {
+            if (extracted.length === 0) {
+              addErrorItem(zip, 'No supported images found in this ZIP file.')
+            } else {
+              enqueueImages(extracted)
+            }
+          })
+          .catch(() => {
+            addErrorItem(zip, "Couldn't read this ZIP file. It may be damaged or encrypted.")
+          })
+      }
+    },
+    [enqueueImages, addErrorItem],
   )
 
   const release = (id: string) => {

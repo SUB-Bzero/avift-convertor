@@ -27,12 +27,12 @@ export function DropZone({ dragging, compact, onFiles }: Props) {
         </svg>
         <strong>{dragging ? 'Drop to convert' : compact ? 'Add more images' : 'Drop images here'}</strong>
         <span>or click to choose · you can also paste</span>
-        {!compact && <small>JPG, PNG, WebP, GIF, BMP and AVIF</small>}
+        {!compact && <small>JPG, PNG, WebP, GIF, BMP, AVIF or .zip folder</small>}
       </button>
       <input
         ref={input}
         type="file"
-        accept="image/*,.avif,.heic,.heif"
+        accept="image/*,.avif,.heic,.heif,.zip,application/zip"
         multiple
         hidden
         onChange={(event) => {
